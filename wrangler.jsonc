@@ -7,6 +7,7 @@
     { "binding": "DB", "database_name": "lamsa-bot", "database_id": "b1b2e603-c37f-4042-8e1e-e9c218fb2118" }
   ],
   "vars": {
+    "PAGE_ID": "253111564562930",
     "GRAPH_VERSION": "v23.0",
     "DAILY_CAP": "150",
     "HOURLY_CAP": "40",
