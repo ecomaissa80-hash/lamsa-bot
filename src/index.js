@@ -192,7 +192,6 @@ export default {
       if (req.method === "POST") return webhookPost(req, env);
     }
     if (url.pathname.startsWith("/api/")) return admin(req, env, url);
-    if (url.pathname === "/_diag") return json(200, { verify: String(env.VERIFY_TOKEN || "").length, app: String(env.APP_SECRET || "").length, admin: String(env.ADMIN_TOKEN || "").length });   // مؤقت: أطوال فقط
     if (url.pathname === "/") return new Response("ok", { status: 200 });
     return new Response("not found", { status: 404 });
   }
