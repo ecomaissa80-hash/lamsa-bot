@@ -14,3 +14,5 @@ CREATE INDEX IF NOT EXISTS customers_psid ON customers (psid);
 -- عدّادات السقوف (bucket مثل d:2026-12-30 أو h:2026-12-30T11)
 CREATE TABLE IF NOT EXISTS counters (bucket TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS log (ts INTEGER NOT NULL, kind TEXT NOT NULL, detail TEXT);
+-- الصفحات المسموح للبوت أن يعمل عليها (قائمة سماح): كل صفحة جديدة تبدأ مغلقة، ولا تُفعَّل بلا رمز
+CREATE TABLE IF NOT EXISTS pages (id TEXT PRIMARY KEY, name TEXT, enabled INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL);

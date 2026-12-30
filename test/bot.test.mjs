@@ -5,7 +5,8 @@ const sql = new DatabaseSync(":memory:"); sql.exec(fs.readFileSync(path.resolve(
 const mk = q => { const st = sql.prepare(q); let a = []; const o = { bind(...x) { a = x; return o; },
   async first() { return st.get(...a) || null; }, async all() { return { results: st.all(...a) }; }, async run() { const r = st.run(...a); return { meta: { changes: Number(r.changes) } }; } }; return o; };
 const DB = { prepare: mk };
-const env = { DB, APP_SECRET: "appsecret", VERIFY_TOKEN: "vt", PAGE_TOKEN: "TOKEN123", ADMIN_TOKEN: "adm", PAGE_ID: "PAGE1", DRY_RUN: "1", DAILY_CAP: "5", HOURLY_CAP: "40", GRAPH_VERSION: "v23.0" };
+sql.exec("INSERT INTO pages (id, name, enabled, added) VALUES ('10001', 'صفحة التجربة', 1, 1)");
+const env = { DB, APP_SECRET: "appsecret", VERIFY_TOKEN: "vt", PAGE_TOKEN: "TOKEN123", ADMIN_TOKEN: "adm", PAGE_ID: "10001", DRY_RUN: "1", DAILY_CAP: "5", HOURLY_CAP: "40", GRAPH_VERSION: "v23.0" };
 let fail = 0; const ok = (c, m) => { console.log((c ? "✓ " : "✗ ") + m); if (!c) fail++; };
 const calls = []; let graphMode = "ok";
 globalThis.fetch = async (u, o) => {
@@ -15,7 +16,7 @@ globalThis.fetch = async (u, o) => {
   return new Response(JSON.stringify({ error: { code: 100, message: "bad" } }), { status: 400 });
 };
 const signed = async (body, secret = env.APP_SECRET) => { const raw = JSON.stringify(body); return new Request("https://x/webhook", { method: "POST", headers: { "x-hub-signature-256": "sha256=" + await hmacHex(secret, new TextEncoder().encode(raw)) }, body: raw }); };
-const cm = (id, post, uid, extra = {}) => ({ object: "page", entry: [{ id: "PAGE1", time: Math.floor(Date.now() / 1000), changes: [{ field: "feed", value: { item: "comment", verb: "add", comment_id: id, post_id: post, from: { id: uid, name: "زبون" }, message: "كم السعر؟", created_time: Math.floor(Date.now() / 1000), ...extra } }] }] });
+const cm = (id, post, uid, extra = {}) => ({ object: "page", entry: [{ id: "10001", time: Math.floor(Date.now() / 1000), changes: [{ field: "feed", value: { item: "comment", verb: "add", comment_id: id, post_id: post, from: { id: uid, name: "زبون" }, message: "كم السعر؟", created_time: Math.floor(Date.now() / 1000), ...extra } }] }] });
 const send = async body => (await (await worker.fetch(await signed(body), env)).json());
 const adm = (p, m = "GET", b) => worker.fetch(new Request("https://x" + p, { method: m, headers: { authorization: "Bearer adm" }, body: b ? JSON.stringify(b) : undefined }), env).then(r => r.json());
 const row = (q, ...a) => sql.prepare(q).get(...a);
@@ -41,7 +42,7 @@ r = await send(cm("c3", "p1", "u3")); ok(r.r[0] === "dry-reply" && calls.length 
 env.DRY_RUN = "0";
 r = await send(cm("c4", "p1", "u4"));
 ok(r.r[0] === "replied" && calls.length === 2, "حي: رسالة خاصة + رد علني");
-ok(calls[0].u.includes("/PAGE1/messages") && calls[0].body.recipient.comment_id === "c4" && calls[0].body.message.text.includes("المساعد الآلي"), "الخاص أولًا عبر comment_id");
+ok(calls[0].u.includes("/10001/messages") && calls[0].body.recipient.comment_id === "c4" && calls[0].body.message.text.includes("المساعد الآلي"), "الخاص أولًا عبر comment_id");
 ok(calls[1].u.includes("/c4/comments") && calls[1].body.message.length > 0, "ثم الرد العلني تحت التعليق");
 ok(calls.every(c => c.auth === "Bearer TOKEN123" && !c.u.includes("TOKEN123")), "الرمز في الترويسة لا في الرابط");
 r = await send(cm("c4", "p1", "u4")); ok(r.r[0] === "duplicate" && calls.length === 2, "إعادة إرسال نفس التعليق: لا تكرار");
@@ -52,7 +53,7 @@ ok(pubs[0] !== pubs[1], "صيغ الرد العلني تتبدّل");
 
 // --- حماية الحلقات
 let n0 = calls.length;
-r = await send(cm("c8", "p1", "PAGE1")); ok(r.r[0] === "self" && calls.length === n0, "تعليق الصفحة نفسها: لا رد");
+r = await send(cm("c8", "p1", "10001")); ok(r.r[0] === "self" && calls.length === n0, "تعليق الصفحة نفسها: لا رد");
 r = await send(cm("c9", "p1", "u9", { parent_id: "someothercomment" })); ok(r.r[0] === "reply-to-comment" && calls.length === n0, "رد على تعليق: لا رد");
 r = await send(cm("c10", "p1", "u10", { verb: "edited" })); ok(r.r[0] === "ignored" && calls.length === n0, "تعديل تعليق: لا رد");
 r = await send(cm("c11", "p1", "u11", { created_time: Math.floor(Date.now() / 1000) - 8 * 86400 })); ok(r.r[0] === "too-old" && calls.length === n0, "تعليق عمره 8 أيام: لا رد");
@@ -60,9 +61,9 @@ let other = cm("c12", "p1", "u12"); other.entry[0].id = "OTHERPAGE"; r = await s
 
 // --- رسالة زبون: نسجّل فقط
 const psid = row("SELECT psid FROM customers WHERE user_id='u4'").psid;
-r = await send({ object: "page", entry: [{ id: "PAGE1", messaging: [{ sender: { id: psid }, message: { text: "0555" } }] }] });
+r = await send({ object: "page", entry: [{ id: "10001", messaging: [{ sender: { id: psid }, message: { text: "0555" } }] }] });
 ok(row("SELECT replied_at FROM customers WHERE user_id='u4'").replied_at > 0 && calls.length === n0, "ردّ الزبون في الخاص يُسجَّل للموظفة ولا يُردّ عليه");
-r = await send({ object: "page", entry: [{ id: "PAGE1", messaging: [{ sender: { id: "PAGE1" }, message: { is_echo: true, text: "x" } }] }] }); ok(calls.length === n0, "صدى رسائل الصفحة: يُتجاهل");
+r = await send({ object: "page", entry: [{ id: "10001", messaging: [{ sender: { id: "10001" }, message: { is_echo: true, text: "x" } }] }] }); ok(calls.length === n0, "صدى رسائل الصفحة: يُتجاهل");
 
 // --- السقف اليومي (5)
 r = await send(cm("c13", "p1", "u13")); r = await send(cm("c14", "p1", "u14")); r = await send(cm("c15", "p1", "u15"));
@@ -82,4 +83,37 @@ graphMode = "ok"; await adm("/api/master", "POST", { on: true }); await adm("/ap
 n0 = calls.length; await send(cm("c21", "p1", "u21")); ok(calls[n0].body.message.text === "رسالة جديدة", "تعديل نص الرسالة الخاصة يسري");
 // ردود مستقلة بين المنشورات: منشور مغلق جديد
 n0 = calls.length; r = await send(cm("c22", "p2", "u22")); ok(r.r[0] === "staff" && calls.length === n0, "منشور جديد آخر: مغلق افتراضيًا");
+
+// ===== الصفحات المتعددة: قائمة سماح، رمز لكل صفحة، مغلقة افتراضيًا =====
+const cmP = (page, id, post, uid) => { const b = cm(id, post, uid); b.entry[0].id = page; return b; };
+n0 = calls.length; r = await send(cmP("20002", "d1", "p9", "u30")); ok(r.r[0] === "other-page" && calls.length === n0 && !row("SELECT 1 x FROM comments WHERE comment_id='d1'"), "صفحة غير مدرجة: تُهمَل كليًا (لا تسجيل ولا اتصال)");
+ok((await adm("/api/page", "POST", { id: "20002", name: "صفحة ثانية" })).ok === true && row("SELECT enabled FROM pages WHERE id='20002'").enabled === 0, "إضافة صفحة: تبدأ مغلقة");
+r = await send(cmP("20002", "d2", "p9", "u31")); ok(r.r[0] === "other-page", "صفحة مدرجة لكنها مغلقة: تُهمَل");
+let rr = await worker.fetch(new Request("https://x/api/page", { method: "POST", headers: { authorization: "Bearer adm" }, body: JSON.stringify({ id: "20002", enabled: true }) }), env);
+ok(rr.status === 409 && row("SELECT enabled FROM pages WHERE id='20002'").enabled === 0, "لا تفعيل لصفحة بلا رمز (409)");
+rr = await worker.fetch(new Request("https://x/api/page", { method: "POST", headers: { authorization: "Bearer adm" }, body: JSON.stringify({ id: "abc; DROP TABLE pages", name: "x" }) }), env);
+ok(rr.status === 400, "رقم صفحة غير صالح يُرفض");
+rr = await worker.fetch(new Request("https://x/api/page", { method: "POST", body: JSON.stringify({ id: "30003" }) }), env); ok(rr.status === 401, "إضافة صفحة بلا رمز إدارة تُرفض");
+env.PAGE_TOKENS = JSON.stringify({ "20002": "TOK-TWO" });
+ok((await adm("/api/page", "POST", { id: "20002", enabled: true })).ok === true, "بعد وجود رمز للصفحة: يمكن تفعيلها");
+const lst = await adm("/api/pages"); ok(lst.pages.length === 2 && lst.pages.find(x => x.id === "20002").has_token === true && !JSON.stringify(lst).includes("TOK-TWO") && !JSON.stringify(lst).includes("TOKEN123"), "قائمة الصفحات تُظهر وجود رمز فقط، والرمز لا يخرج أبدًا");
+await adm("/api/post", "POST", { id: "20002_p9", enabled: true }); env.DRY_RUN = "0"; graphMode = "ok"; await adm("/api/master", "POST", { on: true });
+n0 = calls.length; r = await send(cmP("20002", "d3", "20002_p9", "u32")); ok(r.r[0] === "replied" && calls[n0].auth === "Bearer TOK-TWO" && calls[n0].u.includes("/20002/messages"), "كل صفحة ترد برمزها هي وعلى مسارها هي");
+await adm("/api/post", "POST", { id: "10001_p9", enabled: true });
+n0 = calls.length; r = await send(cmP("10001", "d4", "10001_p9", "u33")); ok(r.r[0] === "replied" && calls[n0].auth === "Bearer TOKEN123" && calls[n0].u.includes("/10001/messages"), "الصفحة الأولى ترد برمز PAGE_TOKEN");
+await adm("/api/page", "POST", { id: "20002", enabled: false });
+n0 = calls.length; r = await send(cmP("20002", "d5", "20002_p9", "u34")); ok(r.r[0] === "other-page" && calls.length === n0, "تعطيل صفحة يوقفها فورًا");
+sql.exec("INSERT INTO pages (id, name, enabled, added) VALUES ('40004', 'بلا رمز', 1, 3)"); await adm("/api/post", "POST", { id: "40004_p1", enabled: true });
+n0 = calls.length; r = await send(cmP("40004", "d6", "40004_p1", "u35")); ok(r.r[0] === "no-token" && calls.length === n0, "صفحة مفعّلة بلا رمز (حالة شاذة): لا اتصال أبدًا");
+r = await send({ object: "page", entry: [{ id: "10001", time: 1, messaging: [{ sender: { id: "10001" }, message: { text: "x" } }] }] }); ok(r.r[0] === "self", "رسالة الصفحة لنفسها تُهمَل");
+
+// ===== جلب منشورات صفحة (قراءة فقط) =====
+const realFetch = globalThis.fetch; let getCalls = [];
+globalThis.fetch = async (u, o) => { if (!o || !o.body) { getCalls.push({ u: String(u), auth: o.headers.authorization }); return new Response(JSON.stringify({ data: [{ id: "10001_555555", message: "منشور  تجريبي\nجديد" }, { id: "99999_777777", message: "غريب" }, { id: "bad", message: "x" }] }), { status: 200 }); } return realFetch(u, o); };
+let sy = await adm("/api/sync", "POST", { page: "10001" });
+ok(sy.ok === true && sy.n === 1 && getCalls[0].auth === "Bearer TOKEN123" && getCalls[0].u.includes("/10001/posts"), "جلب المنشورات: منشورات الصفحة نفسها فقط، بالرمز الصحيح");
+ok(row("SELECT enabled, title FROM posts WHERE id='10001_555555'").enabled === 0 && row("SELECT title FROM posts WHERE id='10001_555555'").title === "منشور تجريبي جديد" && !row("SELECT 1 x FROM posts WHERE id='99999_777777'"), "المنشور المجلوب يبدأ مغلقًا، ومنشور صفحة أخرى لا يُدخَل");
+rr = await worker.fetch(new Request("https://x/api/sync", { method: "POST", headers: { authorization: "Bearer adm" }, body: JSON.stringify({ page: "70007" }) }), env); ok(rr.status === 404, "جلب لصفحة غير مدرجة يُرفض");
+globalThis.fetch = realFetch;
+env.DRY_RUN = "1";
 console.log(fail ? "FAILED " + fail : "ALL OK"); process.exit(fail ? 1 : 0);

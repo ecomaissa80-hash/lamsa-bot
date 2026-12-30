@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const NAMES = ["ADMIN_TOKEN", "APP_SECRET", "PAGE_TOKEN"];
+const NAMES = ["ADMIN_TOKEN", "APP_SECRET", "PAGE_TOKEN", "PAGE_TOKENS"];
 const secrets = {};
 for (const n of NAMES) { const v = (process.env[n] || "").trim(); if (v) secrets[n] = v; }
 
