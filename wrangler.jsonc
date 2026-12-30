@@ -10,6 +10,7 @@
     "GRAPH_VERSION": "v23.0",
     "DAILY_CAP": "150",
     "HOURLY_CAP": "40",
-    "DRY_RUN": "1"
+    "DRY_RUN": "1",
+    "VERIFY_TOKEN": "lamsabot2026verify"
   }
 }
