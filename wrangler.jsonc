@@ -1,0 +1,15 @@
+{
+  "name": "lamsa-bot",
+  "main": "src/index.js",
+  "compatibility_date": "2025-01-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "lamsa-bot", "database_id": "b1b2e603-c37f-4042-8e1e-e9c218fb2118" }
+  ],
+  "vars": {
+    "GRAPH_VERSION": "v23.0",
+    "DAILY_CAP": "150",
+    "HOURLY_CAP": "40",
+    "DRY_RUN": "1"
+  }
+}
