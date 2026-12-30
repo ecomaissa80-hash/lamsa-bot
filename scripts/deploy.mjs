@@ -6,7 +6,11 @@ import { join } from "node:path";
 
 const NAMES = ["ADMIN_TOKEN", "APP_SECRET", "PAGE_TOKEN", "PAGE_TOKENS"];
 const secrets = {};
-for (const n of NAMES) { const v = (process.env[n] || "").trim(); if (v) secrets[n] = v; }
+for (const n of NAMES) {
+  let v = (process.env[n] || "").trim();
+  if (n === "PAGE_TOKEN") { const m = v.match(/EAA[A-Za-z0-9]{40,}/); if (m) v = m[0]; }   // يقبل لصق السطر كله أو نص «معلومات التصحيح» ويستخرج الرمز وحده
+  if (v) secrets[n] = v;
+}
 
 const args = ["wrangler", "deploy"];
 let file = "";
